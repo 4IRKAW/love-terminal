@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>love.exe — terminal</title>
+<style>
+  :root {
+    --bg: #0a0303;
+    --red: #ff3b4e;
+    --dim: #7a1a24;
+    --glow: rgba(255, 59, 78, 0.6);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Courier New", Courier, monospace;
+    color: var(--red);
+  }
+
+  /* Матричный дождь на фоне */
+  #matrix {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    display: block;
+    opacity: 0.55;
+  }
+
+  /* Ритмическая вспышка 60 BPM */
+  #pulse {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(255, 59, 78, 0.22) 0%,
+      rgba(255, 59, 78, 0.08) 40%,
+      rgba(255, 59, 78, 0) 75%
+    );
+    opacity: 0;
+    animation: pulse 1s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%   { opacity: 0; }
+    8%   { opacity: 1; }
+    25%  { opacity: 0.35; }
+    100% { opacity: 0; }
+  }
+
+  /* Дополнительная лёгкая пульсация всего фона */
+  #pulse::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 59, 78, 0.05);
+    animation: pulseBg 1s ease-in-out infinite;
+  }
+
+  @keyframes pulseBg {
+    0%   { opacity: 0; }
+    10%  { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* CRT-эффекты поверх всего */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.28) 3px,
+      rgba(0, 0, 0, 0.28) 4px
+    );
+    mix-blend-mode: multiply;
+  }
+
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 11;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(0, 0, 0, 0) 55%,
+      rgba(0, 0, 0, 0.6) 100%
+    );
+  }
+
+  .terminal {
+    position: relative;
+    z-index: 2;
+    width: min(900px, 94vw);
+    height: min(620px, 90vh);
+    border: 1px solid var(--dim);
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgba(18, 5, 5, 0.92) 0%, rgba(7, 2, 2, 0.94) 100%);
+    backdrop-filter: blur(1px);
+    box-shadow:
+      0 0 30px rgba(255, 59, 78, 0.14),
+      inset 0 0 60px rgba(255, 59, 78, 0.06);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: flicker 6s infinite, termPulse 1s ease-in-out infinite;
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 1; }
+    96% { opacity: 1; }
+    97% { opacity: 0.85; }
+    98% { opacity: 1; }
+    99% { opacity: 0.92; }
+  }
+
+  /* Терминал чуть «дышит» в такт */
+  @keyframes termPulse {
+    0%, 100% { box-shadow: 0 0 30px rgba(255, 59, 78, 0.14), inset 0 0 60px rgba(255, 59, 78, 0.06); }
+    8%       { box-shadow: 0 0 46px rgba(255, 59, 78, 0.28), inset 0 0 80px rgba(255, 59, 78, 0.12); }
+    25%      { box-shadow: 0 0 34px rgba(255, 59, 78, 0.17), inset 0 0 64px rgba(255, 59, 78, 0.07); }
+  }
+
+  .titlebar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--dim);
+    background: rgba(255, 59, 78, 0.06);
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: var(--dim);
+  }
+
+  .dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--dim);
+    box-shadow: 0 0 6px var(--dim);
+    animation: dotPulse 1s ease-in-out infinite;
+  }
+
+  .dot:nth-child(2) { animation-delay: 0.04s; }
+  .dot:nth-child(3) { animation-delay: 0.08s; }
+
+  @keyframes dotPulse {
+    0%, 100% { box-shadow: 0 0 6px var(--dim); }
+    10%      { box-shadow: 0 0 14px var(--red); background: var(--red); }
+  }
+
+  .titlebar .name {
+    margin-left: 8px;
+    color: var(--red);
+    text-shadow: 0 0 8px var(--glow);
+  }
+
+  .screen {
+    flex: 1;
+    padding: 18px 22px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    font-size: clamp(14px, 2.2vw, 19px);
+    line-height: 1.6;
+  }
+
+  .line {
+    white-space: pre-wrap;
+    word-break: break-word;
+    text-shadow: 0 0 8px var(--glow);
+  }
+
+  .prompt { color: var(--dim); }
+  .cmd { color: var(--red); }
+
+  .cursor {
+    display: inline-block;
+    width: 0.6em;
+    height: 1.1em;
+    background: var(--red);
+    box-shadow: 0 0 10px var(--glow);
+    vertical-align: text-bottom;
+    animation: blink 1s steps(1) infinite;
+  }
+
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  .love-line {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+  }
+
+  .lang {
+    color: var(--dim);
+    font-size: 0.72em;
+    letter-spacing: 1px;
+    min-width: 3.2em;
+  }
+
+  .phrase {
+    color: var(--red);
+    text-shadow: 0 0 10px var(--glow), 0 0 24px rgba(255, 59, 78, 0.35);
+  }
+
+  .fade-in {
+    animation: fadeIn 0.45s ease-out both;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); filter: blur(4px); }
+    to   { opacity: 1; transform: translateY(0);   filter: blur(0); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div id="pulse"></div>
+
+<div class="terminal">
+  <div class="titlebar">
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="name">love.exe — terminal</span>
+  </div>
+
+  <div class="screen" id="screen">
+    <div class="line">
+      <span class="prompt">user@world:~$</span>
+      <span class="cmd"> ./love --all-languages</span>
+    </div>
+    <div id="output"></div>
+    <div class="line">
+      <span class="prompt">user@world:~$</span>
+      <span class="cursor"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* === Матричный дождь === */
+  const canvas = document.getElementById("matrix");
+  const ctx = canvas.getContext("2d");
+
+  const symbols = "01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン";
+  const fontSize = 16;
+  let columns = 0;
+  let drops = [];
+
+  function resizeMatrix() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    canvas.style.width = window.innerWidth + "px";
+    canvas.style.height = window.innerHeight + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    columns = Math.floor(window.innerWidth / fontSize);
+    drops = new Array(columns).fill(0).map(() => Math.random() * -100);
+    ctx.font = fontSize + "px monospace";
+  }
+
+  function drawMatrix() {
+    ctx.fillStyle = "rgba(10, 3, 3, 0.08)";
+    ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+    ctx.font = fontSize + "px monospace";
+
+    for (let i = 0; i < columns; i++) {
+      const char = symbols[Math.floor(Math.random() * symbols.length)];
+      const x = i * fontSize;
+      const y = drops[i] * fontSize;
+
+      ctx.fillStyle = "#ff6b7a";
+      ctx.shadowColor = "#ff3b4e";
+      ctx.shadowBlur = 12;
+      ctx.fillText(char, x, y);
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255, 59, 78, 0.75)";
+      ctx.fillText(char, x, y - fontSize);
+
+      if (y > window.innerHeight && Math.random() > 0.975) {
+        drops[i] = 0;
+      }
+      drops[i]++;
+    }
+
+    requestAnimationFrame(drawMatrix);
+  }
+
+  resizeMatrix();
+  window.addEventListener("resize", resizeMatrix);
+  drawMatrix();
+
+  /* === Терминал === */
+  const phrases = [
+    { lang: "ru",  text: "Я тебя люблю" },
+    { lang: "en",  text: "I love you" },
+    { lang: "fr",  text: "Je t'aime" },
+    { lang: "de",  text: "Ich liebe dich" },
+    { lang: "es",  text: "Te quiero" },
+    { lang: "it",  text: "Ti amo" },
+    { lang: "pt",  text: "Eu te amo" },
+    { lang: "zh",  text: "我爱你" },
+    { lang: "ja",  text: "愛してる" },
+    { lang: "ko",  text: "사랑해요" },
+    { lang: "ar",  text: "أحبك" },
+    { lang: "hi",  text: "मैं तुमसे प्यार करता हूँ" },
+    { lang: "tr",  text: "Seni seviyorum" },
+    { lang: "pl",  text: "Kocham cię" },
+    { lang: "uk",  text: "Я тебе кохаю" },
+    { lang: "el",  text: "Σ' αγαπώ" },
+    { lang: "he",  text: "אני אוהב אותך" },
+    { lang: "th",  text: "ฉันรักเธอ" },
+    { lang: "vi",  text: "Anh yêu em" },
+    { lang: "sv",  text: "Jag älskar dig" },
+    { lang: "fi",  text: "Rakastan sinua" },
+    { lang: "nl",  text: "Ik hou van je" },
+    { lang: "cs",  text: "Miluji tě" },
+    { lang: "ro",  text: "Te iubesc" },
+    { lang: "hu",  text: "Szeretlek" },
+    { lang: "id",  text: "Aku cinta kamu" },
+    { lang: "sw",  text: "Nakupenda" },
+    { lang: "la",  text: "Te amo" }
+  ];
+
+  const output = document.getElementById("output");
+  const MAX_LINES = 14;
+  let index = 0;
+
+  function addPhrase(item) {
+    const line = document.createElement("div");
+    line.className = "line love-line fade-in";
+
+    const lang = document.createElement("span");
+    lang.className = "lang";
+    lang.textContent = `[${item.lang}]`;
+
+    const phrase = document.createElement("span");
+    phrase.className = "phrase";
+    phrase.textContent = item.text;
+
+    line.appendChild(lang);
+    line.appendChild(phrase);
+
+    output.appendChild(line);
+
+    while (output.children.length > MAX_LINES) {
+      output.removeChild(output.firstChild);
+    }
+  }
+
+  function tick() {
+    addPhrase(phrases[index]);
+    index = (index + 1) % phrases.length;
+  }
+
+  for (let i = 0; i < 6; i++) tick();
+
+  setInterval(tick, 1200);
+</script>
+
+</body>
+</html>
